@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order-set equilibrium</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* VOICE work tool for a Diplomacy player: exact, calm, a war-room table
+   IDEA the umpire's map table: two boards laid side by side, you call which is better
+   PICTURE the pair of adjudicated boards, zoomed to the fighting, differences ringed
+   COLOUR white ground, the map's own sea blue as the table, ink, side blue and side red, yellow rings
+   TYPE Barlow Condensed for headings and figures, Barlow for text
+   LAYOUT laptop: boards left (wide), grid and survivors right; phone: question, boards stacked, grid */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1a20);--ink:light-dark(#14212b,#e6eef2);--mute:light-dark(#55636d,#9fb0ba);--sea:light-dark(#c5dfea,#163543);--card:light-dark(#ffffff,#13232c);--line:light-dark(#d5e1e7,#284452);--a:light-dark(#1f4fbf,#7aa2ff);--b:light-dark(#b3261e,#ff8a80);--hi:#f2c200;--field:light-dark(#f6f9fb,#0c171d)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;letter-spacing:-.01em;margin:0}
+h1{font-size:clamp(32px,4vw,44px)}
+h2{font-size:24px;margin-bottom:10px}
+h3{font-size:19px}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
+.wrap{max-width:1320px;margin:0 auto}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px 32px}
+.sub{margin:6px 0 0;color:var(--mute)}
+.stats{display:flex;flex-wrap:wrap;gap:8px 22px}
+.stat{font-family:"Barlow Condensed",sans-serif;font-size:15px;color:var(--mute)}
+.stat b{display:block;font-size:30px;line-height:1;color:var(--ink)}
+.stat .a{color:var(--a)}.stat .b{color:var(--b)}
+.sea{background:var(--sea)}
+.work{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:20px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+.side{display:grid;gap:20px}
+.ctx{margin:0 0 12px;color:var(--mute)}
+.ctx b{color:var(--ink)}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+figure{margin:0}
+canvas.map{display:block;width:100%;border-radius:6px;border:1px solid var(--line);background:#c5dfea}
+figcaption{margin-top:8px;font-size:15px}
+figcaption h3{display:flex;justify-content:space-between;gap:8px}
+.diff{margin:6px 0 0;padding-left:18px;font-size:15px}
+.diff li{margin:2px 0}
+.same{color:var(--mute);font-size:15px;margin:6px 0 0}
+.answers{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;margin-top:16px}
+button{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--mute)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--hi);outline-offset:1px}
+button.pick{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.small{min-height:36px;padding:4px 10px;font-size:15px}
+.hint{color:var(--mute);font-size:14px;margin:10px 0 0}
+.done{font-size:17px}
+.done p{margin:0 0 10px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid var(--line);padding:0;text-align:left;vertical-align:top}
+th{font:600 14px/1.25 Barlow,sans-serif;padding:6px 8px}
+th.ca{color:var(--a)}th.cb{color:var(--b)}
+.cell{display:block;width:100%;min-height:52px;border:0;border-radius:0;background:transparent;text-align:left;padding:6px 8px;font:500 13px/1.3 Barlow,sans-serif}
+.cell b{font:700 16px "Barlow Condensed",sans-serif;display:block}
+.dead,.dead .cell{opacity:.38}
+th.dead{text-decoration:line-through}
+td.sel{outline:3px solid var(--ink);outline-offset:-3px}
+td.q{background:color-mix(in srgb,var(--hi) 30%,transparent)}
+.surv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.surv h3{margin-bottom:6px}
+.surv ul{margin:0;padding:0;list-style:none}
+.surv li{padding:4px 0;border-bottom:1px solid var(--line);font-size:15px}
+.surv li.out{color:var(--mute)}
+.surv li.out span{display:block;font-size:13px}
+.ta{color:var(--a)}.tb{color:var(--b)}
+.two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:start}
+.res{columns:2 220px;margin:10px 0 0;padding-left:18px;font-size:15px}
+.res .f{color:var(--b)}
+.log{margin:0;padding-left:18px;font-size:15px}
+.log li{margin:4px 0}
+.ans{list-style:none;margin:0 0 12px;padding:0}
+.ans li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.setup{border-top:1px solid var(--line)}
+.grid3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+label{font-weight:600;font-size:15px;display:block;margin-bottom:4px}
+textarea,input,select{font:16px/1.45 Barlow,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+textarea{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;resize:vertical}
+.sides{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;margin-top:12px}
+.sides label{margin:0;font-weight:500}
+.set{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px;background:var(--card)}
+.set .row input{flex:1}
+.set textarea{margin-top:8px}
+.err{color:var(--b);font-size:14px;margin:6px 0 0;padding-left:18px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.note{font-size:14px;color:var(--mute)}
+@media(max-width:1000px){.work,.two{grid-template-columns:minmax(0,1fr)}.grid3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.grid3>:first-child{grid-column:1/-1}}
+@media(max-width:600px){.pair,.surv,.grid3{grid-template-columns:minmax(0,1fr)}.answers{grid-template-columns:1fr}.card{padding:14px}.res{columns:1}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap head">
+    <div>
+      <h1>Order-set equilibrium</h1>
+      <p class="sub" id="scenario">Compare order sets for two sides. You judge boards; dominated order sets drop out.</p>
+    </div>
+    <div class="stats" id="stats"></div>
+  </div>
+</header>
+
+<main class="band sea">
+  <div class="wrap work">
+    <section class="card" id="ask" aria-live="polite"></section>
+    <aside class="side">
+      <section class="card">
+        <h2>Outcome grid</h2>
+        <div class="scroll"><table id="grid"></table></div>
+        <p class="hint">Each cell is the board after both sides' orders. Same number, same board. Click a cell to view it.</p>
+      </section>
+      <section class="card">
+        <h2>Playable order sets</h2>
+        <div class="surv" id="survivors"></div>
+        <p class="hint">An order set drops out only when another one gives a board you judged strictly better against every remaining enemy order set.</p>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<section class="band">
+  <div class="wrap two">
+    <div>
+      <h2 id="viewTitle">Board viewer</h2>
+      <canvas class="map" id="viewer" width="800" height="600" aria-label="Selected board"></canvas>
+      <div class="legend" id="legend"></div>
+      <ul class="res" id="viewRes"></ul>
+    </div>
+    <div>
+      <h2>Your answers</h2>
+      <ul class="ans" id="answers"></ul>
+      <div class="row"><button class="small" id="undo">Undo last answer</button><button class="small" id="resetAns">Clear all answers</button></div>
+      <h2 style="margin-top:26px">Elimination log</h2>
+      <ol class="log" id="log"></ol>
+    </div>
+  </div>
+</section>
+
+<section class="band setup">
+  <div class="wrap">
+    <h2>Setup</h2>
+    <p class="note" id="sampleNote">The tool starts with a sample scenario (France against Germany, Fall 1901). Edit anything below; the grid and questions update as you type. Answers are kept per board, so they survive edits that reproduce the same boards.</p>
+    <div class="grid3">
+      <div>
+        <label for="position">Position (one country per line)</label>
+        <textarea id="position" rows="9" spellcheck="false"></textarea>
+        <ul class="err" id="posErr"></ul>
+        <div class="sides" id="sides"></div>
+        <label for="neutral" style="margin-top:14px">Orders for countries on neither side</label>
+        <textarea id="neutral" rows="3" spellcheck="false" placeholder="Units on neither side hold unless ordered here"></textarea>
+        <ul class="err" id="neutralErr"></ul>
+      </div>
+      <div>
+        <div class="row" style="margin-bottom:8px"><label for="nameA" style="margin:0">Side A</label><input id="nameA" style="flex:1"></div>
+        <div id="setsA"></div>
+        <button id="addA">Add order set</button>
+      </div>
+      <div>
+        <div class="row" style="margin-bottom:8px"><label for="nameB" style="margin:0">Side B</label><input id="nameB" style="flex:1"></div>
+        <div id="setsB"></div>
+        <button id="addB">Add order set</button>
+      </div>
+    </div>
+    <h3 style="margin-top:24px">Save or load</h3>
+    <p class="note">Orders use standard notation: <code>A Par - Bur</code>, <code>F Mar S A Par - Bur</code>, <code>F Nth C A Lon - Nwy</code>, <code>A Lon - Nwy via convoy</code>, <code>F Mao - Spa/nc</code>. Units without an order hold.</p>
+    <textarea id="io" rows="4" spellcheck="false" aria-label="Scenario JSON"></textarea>
+    <div class="row" style="margin-top:8px"><button class="small" id="copy">Copy scenario</button><button class="small" id="load">Load pasted scenario</button><button class="small" id="sample">Restore sample</button><span class="note" id="ioMsg"></span></div>
+  </div>
+</section>
+<script>
+/*__APP__*/
+</script>
+</body>
+</html>
